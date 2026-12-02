@@ -5,7 +5,6 @@
       "root": ".",
       "entrypoint": "wsgi:app",
       "framework": "flask",
-      "routePrefix": "/",
       "maxDuration": 60,
       "excludeFiles": "{tests/**,migrations/**,instance/**,.venv/**,*.log}"
     }
