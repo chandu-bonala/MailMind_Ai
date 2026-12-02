@@ -5,8 +5,12 @@
       "root": ".",
       "entrypoint": "wsgi:app",
       "framework": "flask",
-      "maxDuration": 60,
-      "excludeFiles": "{tests/**,migrations/**,instance/**,.venv/**,*.log}"
+      "functions": {
+        "wsgi.py": {
+          "maxDuration": 60,
+          "excludeFiles": "{tests/**,migrations/**,instance/**,.venv/**,*.log}"
+        }
+      }
     }
   },
   "rewrites": [
