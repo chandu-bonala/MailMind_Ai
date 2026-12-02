@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block page_heading %}
+<section class="page-heading digest-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span>YOUR INBOX, WITH CONTEXT</div><h1>AI mail <span>digest.</span></h1><p class="heading-description">Choose a day and delivery time. Gemini reviews that day's inbox and sends only the messages that deserve your attention.</p></div><div class="digest-heading-mark" aria-hidden="true">✳</div></section>
+{% endblock %}
+{% block content %}
+{% if account %}
+<section class="digest-workspace">
+  <div class="digest-primary">
+    <section class="digest-panel digest-builder">
+      <div class="digest-panel-heading"><div class="digest-step">01</div><div><span class="panel-kicker">BUILD YOUR DIGEST</span><h2>When should it arrive?</h2><p>Pick a repeat schedule or choose one date.</p></div><span class="schedule-state {{ 'is-on' if schedule and schedule.enabled else '' }}">{{ 'ACTIVE' if schedule and schedule.enabled else 'PAUSED' }}</span></div>
+      <form method="post" action="{{ url_for('dashboard.save_digest_schedule') }}" class="digest-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="digest-enable"><span class="digest-enable-icon">◷</span><span><strong>Turn on delivery</strong><small>MailMind sends the selected digest to your private Telegram chat.</small></span><input type="checkbox" name="enabled" {{ 'checked' if schedule and schedule.enabled else '' }}><i aria-hidden="true"></i></label>
+        <fieldset class="frequency-options"><legend>DELIVERY FREQUENCY</legend>
+          {% set selected_frequency = schedule.frequency if schedule else 'daily' %}
+          <label class="frequency-card {{ 'selected' if selected_frequency == 'daily' else '' }}"><input type="radio" name="frequency" value="daily" {{ 'checked' if selected_frequency == 'daily' else '' }}><span class="frequency-symbol">↻</span><strong>Every day</strong><small>One digest each day</small></label>
+          <label class="frequency-card {{ 'selected' if selected_frequency == 'weekdays' else '' }}"><input type="radio" name="frequency" value="weekdays" {{ 'checked' if selected_frequency == 'weekdays' else '' }}><span class="frequency-symbol">▦</span><strong>Weekdays</strong><small>Monday to Friday</small></label>
+          <label class="frequency-card {{ 'selected' if selected_frequency == 'once' else '' }}"><input type="radio" name="frequency" value="once" {{ 'checked' if selected_frequency == 'once' else '' }}><span class="frequency-symbol">◇</span><strong>One date</strong><small>Send once, then stop</small></label>
+        </fieldset>
+        <div class="digest-input-grid"><label class="digest-field">DELIVERY TIME<input type="time" name="send_time" value="{{ schedule.send_time if schedule else '07:00' }}" required><small>Uses the time zone below.</small></label><label class="digest-field">TIME ZONE<input type="text" name="timezone" value="{{ schedule.timezone if schedule else 'Asia/Kolkata' }}" list="timezone-options" placeholder="Asia/Kolkata" required><datalist id="timezone-options"><option value="Asia/Kolkata"><option value="America/New_York"><option value="America/Los_Angeles"><option value="Europe/London"><option value="Europe/Paris"><option value="Asia/Singapore"><option value="Australia/Sydney"><option value="UTC"></datalist><small>Use an IANA zone, such as Asia/Kolkata.</small></label><label class="digest-field digest-date-field" data-date-field>DATE TO ANALYZE<input type="date" name="send_date" min="{{ today_local.isoformat() }}" value="{{ schedule.send_date.isoformat() if schedule and schedule.send_date else '' }}"><small data-weekday-label>Gemini analyzes messages received on this local date.</small></label></div>
+        <div class="digest-save-row"><div class="digest-next" data-frequency-note aria-live="polite">Your inbox will be reviewed every day at the selected time.</div><div class="digest-actions"><button class="button button-secondary" type="submit" formaction="{{ url_for('dashboard.send_digest_now_route') }}" formnovalidate>Send today's digest now</button><button class="button button-primary" type="submit">Save digest plan <span>→</span></button></div></div>
+      </form>
+    </section>
+    <section class="digest-panel digest-history"><div class="digest-panel-heading history-heading"><div class="digest-step">02</div><div><span class="panel-kicker">RECENT ACTIVITY</span><h2>Delivery history</h2><p>See what MailMind analyzed and selected.</p></div></div>{% if deliveries %}<div class="digest-history-list">{% for delivery in deliveries %}<article class="digest-history-row"><span class="history-mark {{ 'failed' if delivery.status == 'failed' else '' }}">{{ '!' if delivery.status == 'failed' else '✓' }}</span><span class="history-date"><strong>{{ delivery.local_date.strftime('%A, %b %d') }}</strong><small>{{ delivery.message_count }} selected · {{ delivery.analyzed_count }} reviewed by Gemini</small></span><span class="delivery-status {{ delivery.status }}">{{ delivery.status }}</span></article>{% endfor %}</div>{% else %}<div class="digest-history-empty"><span>↗</span><strong>Your first digest will show here</strong><small>Analysis count and selected message count appear after delivery.</small></div>{% endif %}</section>
+  </div>
+  <aside class="digest-rail"><section class="digest-panel digest-ai-card"><div class="ai-card-top"><span class="ai-orb">✳</span><span class="ai-live">GEMINI ANALYSIS</span></div><h2>Importance comes from context.</h2><p>Gemini reviews message content for real requests, deadlines, urgent account notices, and meaningful work or personal decisions.</p><div class="ai-example"><span>✓</span><span><strong>Could be selected</strong><small>Action requests, time-sensitive updates, consequential decisions</small></span></div><div class="ai-example muted"><span>·</span><span><strong>Usually filtered out</strong><small>Routine promotions, newsletters, ordinary notifications</small></span></div><div class="ai-privacy">Email content is sent to the Gemini API for analysis. Gemini's judgment can be imperfect; open the Gmail link to review before acting.</div></section>
+    <section class="digest-panel telegram-card"><span class="panel-kicker">TELEGRAM DELIVERY</span><h2>{{ 'Ready to deliver' if telegram_ready else 'Connect your bot' }}</h2><p>{{ 'Your Telegram credentials stay in the private server environment.' if telegram_ready else 'Add your bot token and chat ID to the private server environment first.' }}</p>{% if telegram_ready %}<form method="post" action="{{ url_for('dashboard.test_telegram_connection') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit">Send a test message</button></form>{% else %}<div class="setup-missing">Telegram credentials required</div>{% endif %}<div class="telegram-limit"><span>MAX EMAILS REVIEWED</span><strong>{{ config['MAILMIND_DAILY_DIGEST_MAX'] }}</strong><small>per selected day</small></div></section>
+    <section class="digest-worker-note"><span>⌁</span><div><strong>Scheduler status</strong><p>Timed delivery runs automatically with <code>python run_dev.py</code>. If you start Flask another way, keep the scheduler worker running too.</p></div></section>
+  </aside>
+</section>
+{% else %}<section class="empty-state"><div class="empty-state-icon">◉</div><span class="eyebrow">AI TELEGRAM DIGEST</span><h2>Connect Gmail to plan a digest</h2><p>MailMind needs inbox access to fetch the messages for your chosen date and ask Gemini which ones matter.</p><a class="button button-primary" href="{{ url_for('auth.google_login') }}">Connect Gmail</a></section>{% endif %}
+{% endblock %}
+{% block scripts %}<script>
+(() => {
+  const options = [...document.querySelectorAll('input[name="frequency"]')];
+  const dateField = document.querySelector('[data-date-field]');
+  const dateInput = dateField?.querySelector('input');
+  const weekdayLabel = dateField?.querySelector('[data-weekday-label]');
+  const note = document.querySelector('[data-frequency-note]');
+  const messages = {daily: 'Your inbox will be reviewed every day at the selected time.', weekdays: 'Your inbox will be reviewed Monday through Friday.', once: 'Gemini will review the selected date once, then the schedule will turn off.'};
+  function update() {
+    const selected = options.find(option => option.checked)?.value || 'daily';
+    dateField?.classList.toggle('visible', selected === 'once');
+    if (dateInput) dateInput.required = selected === 'once';
+    if (weekdayLabel && dateInput?.value) {
+      const selectedDate = new Date(`${dateInput.value}T12:00:00`);
+      weekdayLabel.textContent = `Selected ${new Intl.DateTimeFormat(undefined, {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'}).format(selectedDate)}. Gemini analyzes messages from this local date.`;
+    } else if (weekdayLabel) {
+      weekdayLabel.textContent = 'Gemini analyzes messages received on this local date.';
+    }
+    if (note) note.textContent = messages[selected];
+    document.querySelectorAll('.frequency-card').forEach(card => card.classList.toggle('selected', card.querySelector('input').checked));
+  }
+  options.forEach(option => option.addEventListener('change', update));
+  dateInput?.addEventListener('change', update);
+  update();
+})();
+</script>{% endblock %}

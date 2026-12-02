@@ -1,0 +1,17 @@
+.env*
+!.env.example
+.venv/
+venv/
+.vercel/
+.vscode/
+__pycache__/
+*.py[cod]
+*.db
+instance/
+credentials.json
+token.json
+.pytest_cache/
+.coverage
+htmlcov/
+*.log
+

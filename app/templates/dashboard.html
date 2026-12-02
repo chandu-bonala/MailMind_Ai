@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Overview · MailMind{% endblock %}
+
+{% block page_heading %}
+<section class="page-heading">
+  <div>
+    <div class="eyebrow"><span class="eyebrow-line"></span>YOUR PERSONAL INBOX BRIEFING</div>
+    <h1>Your inbox, <span>in focus.</span></h1>
+    <p class="heading-description">A calmer way to stay on top of the messages that matter.</p>
+  </div>
+  {% if account %}
+  <form action="{{ url_for('dashboard.sync_inbox') }}" method="post" class="heading-action">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="button button-secondary" type="submit"><span class="sync-icon">↻</span> Sync inbox</button>
+  </form>
+  {% else %}
+  <a class="button button-primary heading-action" href="{{ url_for('auth.google_login') }}">Connect Gmail</a>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block content %}
+{% if sync_error %}<div class="notice notice-warning sync-warning">{{ sync_error }} <a href="{{ url_for('auth.google_login') }}">Reconnect Gmail</a></div>{% endif %}
+
+{% if account %}
+<section class="stat-grid" aria-label="Inbox overview">
+  <a class="stat-card stat-link" href="{{ url_for('dashboard.smart_inbox') }}"><div class="stat-top"><span class="stat-icon icon-green">▤</span><span class="stat-trend">RECENT INBOX</span></div><div class="stat-number">{{ messages|length }}</div><div class="stat-label">Messages in this view</div><div class="stat-foot">Open your smart inbox <span class="card-arrow">↗</span></div></a>
+  <a class="stat-card stat-link" href="{{ url_for('dashboard.index') }}?filter=unread"><div class="stat-top"><span class="stat-icon icon-green">●</span><span class="stat-trend">UNREAD</span></div><div class="stat-number">{{ messages|selectattr('unread')|list|length }}</div><div class="stat-label">Unread in recent messages</div><div class="stat-foot">Review what’s new <span class="card-arrow">↗</span></div></a>
+  <a class="stat-card stat-link" href="{{ url_for('dashboard.analytics') }}"><div class="stat-top"><span class="stat-icon icon-green">◷</span><span class="stat-trend">LAST SYNC</span></div><div class="stat-number stat-time">{{ last_synced.strftime('%H:%M') if last_synced else '—' }}</div><div class="stat-label">{{ last_synced.strftime('%b %d, %Y') if last_synced else 'Sync to get started' }}</div><div class="stat-foot">View mailbox insights <span class="card-arrow">↗</span></div></a>
+  <a class="stat-card stat-link" href="{{ url_for('dashboard.assistant') }}"><div class="stat-top"><span class="stat-icon icon-green">✳</span><span class="stat-trend">AI ASSISTANT</span></div><div class="stat-number stat-next">Your inbox, explained</div><div class="stat-label">Briefings and grounded Q&A</div><div class="stat-foot">Ask MailMind <span class="card-arrow">↗</span></div></a>
+</section>
+
+<section class="inbox-panel">
+  <div class="panel-heading"><div><div class="panel-kicker">YOUR MAIL</div><h2>Recent messages <span class="count-badge">{{ messages|length }}</span></h2></div><a class="subtle-link" href="{{ url_for('dashboard.smart_inbox') }}">Open inbox <span>→</span></a></div>
+  {% include "_message_list.html" %}
+  <div class="panel-footer"><span><span class="status-dot is-connected"></span> Connected to {{ account.email }}</span><form action="{{ url_for('auth.disconnect_google') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="text-button" type="submit">Disconnect Gmail</button></form></div>
+</section>
+{% else %}
+<section class="welcome-card">
+  <div class="welcome-art" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="mail-illustration"><span class="mail-glow"></span><svg viewBox="0 0 100 78"><rect x="9" y="14" width="82" height="54" rx="12"/><path d="m14 20 36 28 36-28"/><path d="M14 62 39 41m47 21L61 41"/></svg><span class="sparkle sparkle-a">✦</span><span class="sparkle sparkle-b">✧</span><span class="sparkle sparkle-c">✦</span></div></div>
+  <div class="welcome-copy"><span class="welcome-tag"><span class="tag-dot"></span> A FRESH START</span><h2>Make space for<br>what matters.</h2><p>Connect your Gmail and MailMind will bring your latest messages into one clear view. Access is read-only, and your Google password is never shared with us.</p><div class="welcome-actions"><a class="button button-primary" href="{{ url_for('auth.google_login') }}">Connect your Gmail</a><span class="secure-caption"><span>⌑</span> Secure Google sign-in</span></div></div>
+  <div class="welcome-footer"><div><strong>READ-ONLY ACCESS</strong><span>MailMind can never send or delete emails.</span></div><div><strong>YOUR DATA, PROTECTED</strong><span>OAuth credentials are encrypted at rest.</span></div><div><strong>NO PASSWORD SHARING</strong><span>Sign in securely through Google.</span></div></div>
+</section>
+{% endif %}
+{% endblock %}

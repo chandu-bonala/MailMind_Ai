@@ -1,0 +1,29 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "mailmind": {
+      "root": ".",
+      "entrypoint": "wsgi:app",
+      "framework": "flask",
+      "routePrefix": "/",
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,migrations/**,instance/**,.venv/**,*.log}"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": { "service": "mailmind" }
+    }
+  ],
+  "daemons": {
+    "digest-worker": {
+      "root": ".",
+      "entrypoint": "Dockerfile.worker",
+      "command": ["python", "-m", "app.telegram_scheduler"],
+      "instances": {
+        "iad1": 1
+      }
+    }
+  }
+}

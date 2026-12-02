@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5faf7">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ page_title }} · MailMind{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v='20261202-digest-schedule') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('dashboard.index') }}"><span class="brand-mark">M</span><span class="brand-copy"><strong>MailMind</strong><small>INBOX, IN CONTROL</small></span></a>
+      <div class="nav-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Workspace">
+        {% set active = request.endpoint %}
+        <a class="nav-item {{ 'active' if active == 'dashboard.index' else '' }}" href="{{ url_for('dashboard.index') }}"><span class="nav-icon">⌂</span><span>Overview</span></a>
+        <a class="nav-item {{ 'active' if active == 'dashboard.smart_inbox' else '' }}" href="{{ url_for('dashboard.smart_inbox') }}"><span class="nav-icon">▤</span><span>Smart inbox</span></a>
+        <a class="nav-item {{ 'active' if active == 'dashboard.important' else '' }}" href="{{ url_for('dashboard.important') }}"><span class="nav-icon">☆</span><span>Important</span></a>
+        <a class="nav-item {{ 'active' if active == 'dashboard.follow_ups' else '' }}" href="{{ url_for('dashboard.follow_ups') }}"><span class="nav-icon">↗</span><span>Follow-ups</span></a>
+        <a class="nav-item {{ 'active' if active == 'dashboard.deadlines' else '' }}" href="{{ url_for('dashboard.deadlines') }}"><span class="nav-icon">◷</span><span>Deadlines</span></a>
+      </nav>
+      <div class="nav-label nav-label-lower">INSIGHTS</div>
+      <nav class="side-nav" aria-label="Insights">
+        <a class="nav-item {{ 'active' if active == 'dashboard.assistant' else '' }}" href="{{ url_for('dashboard.assistant') }}"><span class="nav-icon">✳</span><span>AI assistant</span></a>
+        <a class="nav-item {{ 'active' if active == 'dashboard.analytics' else '' }}" href="{{ url_for('dashboard.analytics') }}"><span class="nav-icon">▥</span><span>Analytics</span></a>
+        <a class="nav-item {{ 'active' if active == 'dashboard.digest_schedule' else '' }}" href="{{ url_for('dashboard.digest_schedule') }}"><span class="nav-icon">◉</span><span>Daily digest</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="privacy-note"><span class="privacy-icon">✓</span><div><strong>Read-only connection</strong><small>Your mail stays yours</small></div></div>
+        <div class="profile-row"><span class="avatar">{{ account.email[0]|upper if account else 'M' }}</span><div class="profile-copy"><strong>{{ account.email if account else 'Your workspace' }}</strong><small>{{ 'Gmail connected' if account else 'Connect to get started' }}</small></div></div>
+      </div>
+    </aside>
+    <main class="main-panel">
+      <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span class="crumb-slash">/</span><strong>{{ page_title }}</strong></div><div class="topbar-actions"><div class="connection-pill"><span class="status-dot {{ 'is-connected' if account else '' }}"></span>{{ 'Gmail connected' if account else 'Gmail not connected' }}</div>{% if account %}<span class="top-avatar">{{ account.email[0]|upper }}</span>{% endif %}</div></header>
+      {% with notices = get_flashed_messages(with_categories=true) %}{% if notices %}<div class="notice-stack" role="status">{% for category, message in notices %}<div class="notice notice-{{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+      {% block page_heading %}<section class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span>{{ eyebrow|default('MAILMIND WORKSPACE') }}</div><h1>{{ page_title }}</h1><p class="heading-description">{{ description|default('A clear view of what needs your attention.') }}</p></div>{% if account %}<form action="{{ url_for('dashboard.sync_inbox') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" type="submit"><span>↻</span> Sync inbox</button></form>{% else %}<a class="button button-primary" href="{{ url_for('auth.google_login') }}">Connect Gmail</a>{% endif %}</section>{% endblock %}
+      {% block content %}{% endblock %}
+      <footer class="page-footer"><span>MailMind <span class="footer-separator">·</span> A clearer inbox, every day.</span><span class="footer-right"><span class="privacy-icon">✓</span> Read-only Gmail access</span></footer>
+    </main>
+  </div>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% if messages %}
+<div class="message-list">
+  {% for message in messages %}
+  <a class="message-row {{ 'message-unread' if message.unread else '' }}" href="{{ message.gmail_url }}" target="_blank" rel="noopener noreferrer">
+    <span class="sender-avatar sender-color-{{ loop.index0 % 5 }}">{{ message.sender[:1]|upper }}</span>
+    <span class="message-main">
+      <span class="message-topline"><strong class="message-sender">{{ message.sender }}</strong><time>{{ message.date }}</time></span>
+      <span class="message-subject">{{ message.subject }}</span>
+      <span class="message-snippet">{{ message.snippet }}</span>
+    </span>
+    <span class="message-trailing">{% if message.attachments %}<span class="message-chip" title="Has attachment">Attachment</span>{% endif %}{% if message.unread %}<span class="unread-mark" title="Unread"></span>{% endif %}<span class="open-arrow" aria-hidden="true">↗</span></span>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-inbox"><span class="empty-icon">✉</span><strong>Your inbox is clear</strong><span>There are no messages in the Gmail inbox right now.</span></div>
+{% endif %}
