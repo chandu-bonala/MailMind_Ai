@@ -22,7 +22,7 @@ The dashboard fetches up to 20 recent Gmail messages in full format. The process
 
 Gemini is called server-side using `GEMINI_API_KEY`; no key is sent to the browser. AI currently analyzes the latest synced sample (up to `MAILMIND_MAX_EMAILS`) for on-demand summaries and Q&A. Email content is sent to Google's Gemini API when an AI action is used. Do not enable AI for a mailbox unless that data sharing is acceptable to its owner.
 
-The optional Telegram digest fetches Inbox messages received on the selected local date and asks Gemini to select messages that need attention. Gmail Important and Starred labels do not affect the selection. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and `GEMINI_API_KEY` in `.env`, apply database migrations, then choose Daily, Weekdays, or a one-time date and an IANA timezone in **AI mail digest**. Gemini receives each candidate's sender, subject, snippet, and a bounded plain-text body for analysis. Telegram receives only Gemini-selected sender, subject, short summary/reason, and Gmail link (or a no-important-messages note). AI selection can be imperfect; users should review linked mail before acting.
+The Telegram bot sends a time-aware greeting, the selected local date, the exact Inbox total for that date, the number Gemini reviewed, Gemini-selected important messages, and up to five other recent subjects. It also accepts private-chat requests for historical digests: `/today`, `/yesterday`, `/digest 2026-12-03`, and `/last`; plain-language date requests and follow-ups such as “the day before that” are interpreted with Gemini. Use `/email <subject>` or ask “show email about induction” to receive a matching synced email's sender, date, text, and Gmail link. Create one-time meeting reminders in **Reminders** with an event time, timezone, and joining link; the Telegram worker sends the reminder in the five-minute window before the event. `/help` lists the bot instructions. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, and `GEMINI_API_KEY` in `.env`, apply database migrations, connect exactly one Gmail account in MailMind, then choose Daily, Weekdays, or a one-time date and an IANA timezone in **AI mail digest**. Gemini receives each candidate's sender, subject, snippet, and a bounded plain-text body for analysis. Telegram polling only handles messages from the configured chat ID. AI selection can be imperfect; users should review linked mail before acting.
 
 ## Windows setup in VS Code
 
@@ -89,7 +89,7 @@ python run_dev.py
 .\.venv\Scripts\python.exe -m app.telegram_scheduler
 ```
 
-The worker checks due schedules every 30 seconds. For deployment, run only one worker process alongside the Flask web service, with the same database and environment secrets.
+The worker long-polls the configured Telegram chat for digest requests and checks due schedules every 30 seconds. It stores Telegram's update offset and the last requested date in PostgreSQL so “the day before that” works across restarts. Failed scheduled deliveries retry at most three times per local day with a five-minute then ten-minute backoff; a worker attempt left in `sending` for more than 20 minutes is treated as stale. For deployment, run only one worker process alongside the Flask web service, with the same database and environment secrets.
 
 ### Deploying this personal app to Vercel
 

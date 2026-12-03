@@ -1,7 +1,7 @@
 {% if messages %}
 <div class="message-list">
   {% for message in messages %}
-  <a class="message-row {{ 'message-unread' if message.unread else '' }}" href="{{ message.gmail_url }}" target="_blank" rel="noopener noreferrer">
+  <button class="message-row {{ 'message-unread' if message.unread else '' }}" type="button" data-message-detail-url="{{ url_for('dashboard.message_detail', message_id=message.id) }}" aria-haspopup="dialog">
     <span class="sender-avatar sender-color-{{ loop.index0 % 5 }}">{{ message.sender[:1]|upper }}</span>
     <span class="message-main">
       <span class="message-topline"><strong class="message-sender">{{ message.sender }}</strong><time>{{ message.date }}</time></span>
@@ -9,9 +9,68 @@
       <span class="message-snippet">{{ message.snippet }}</span>
     </span>
     <span class="message-trailing">{% if message.attachments %}<span class="message-chip" title="Has attachment">Attachment</span>{% endif %}{% if message.unread %}<span class="unread-mark" title="Unread"></span>{% endif %}<span class="open-arrow" aria-hidden="true">↗</span></span>
-  </a>
+  </button>
   {% endfor %}
 </div>
+<dialog class="message-detail-dialog" aria-labelledby="message-detail-subject">
+  <article class="message-detail-card">
+    <header class="message-detail-header">
+      <div class="eyebrow"><span class="eyebrow-line"></span>EMAIL DETAILS</div>
+      <button class="message-detail-close" type="button" aria-label="Close email">×</button>
+    </header>
+    <h2 id="message-detail-subject" class="message-detail-subject"></h2>
+    <div class="message-detail-meta"><strong class="message-detail-sender"></strong><time class="message-detail-date"></time></div>
+    <div class="message-detail-body" aria-live="polite">Loading email…</div>
+    <footer class="message-detail-footer">
+      <span>Read-only preview</span>
+      <a class="button button-primary message-detail-gmail" href="#" target="_blank" rel="noopener noreferrer">Open in Gmail <span>↗</span></a>
+    </footer>
+  </article>
+</dialog>
+<script>
+(() => {
+  const dialog = document.querySelector('.message-detail-dialog');
+  if (!dialog) return;
+  const subject = dialog.querySelector('.message-detail-subject');
+  const sender = dialog.querySelector('.message-detail-sender');
+  const date = dialog.querySelector('.message-detail-date');
+  const body = dialog.querySelector('.message-detail-body');
+  const gmailLink = dialog.querySelector('.message-detail-gmail');
+  const closeButton = dialog.querySelector('.message-detail-close');
+
+  document.querySelectorAll('[data-message-detail-url]').forEach((row) => {
+    row.addEventListener('click', async () => {
+      subject.textContent = row.querySelector('.message-subject')?.textContent.trim() || 'Email';
+      sender.textContent = '';
+      date.textContent = '';
+      body.textContent = 'Loading email…';
+      gmailLink.removeAttribute('href');
+      if (!dialog.open) dialog.showModal();
+
+      try {
+        const response = await fetch(row.dataset.messageDetailUrl, {
+          headers: { Accept: 'application/json' },
+          credentials: 'same-origin',
+        });
+        const email = await response.json();
+        if (!response.ok) throw new Error(email.error || 'Could not load this email.');
+        subject.textContent = email.subject;
+        sender.textContent = email.sender;
+        date.textContent = email.date;
+        body.textContent = email.body;
+        gmailLink.href = email.gmail_url;
+      } catch (error) {
+        body.textContent = error.message || 'Could not load this email. Please try syncing your inbox.';
+      }
+    });
+  });
+
+  closeButton.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+})();
+</script>
 {% else %}
 <div class="empty-inbox"><span class="empty-icon">✉</span><strong>Your inbox is clear</strong><span>There are no messages in the Gmail inbox right now.</span></div>
 {% endif %}

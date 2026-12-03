@@ -36,6 +36,7 @@ class Config:
     MAILMIND_MAX_EMAILS = min(max(int(os.getenv("MAILMIND_MAX_EMAILS", "20")), 1), 50)
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
+    MAILMIND_GREETING_NAME = os.getenv("MAILMIND_GREETING_NAME", "Chandu").strip() or "Chandu"
     TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
     TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
     MAILMIND_DAILY_DIGEST_MAX = min(max(int(os.getenv("MAILMIND_DAILY_DIGEST_MAX", "200")), 1), 500)

@@ -1,0 +1,34 @@
+.sidebar {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-color: #c7d8ce transparent;
+  scrollbar-width: thin;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 7px;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 99px;
+  background: #c7d8ce;
+  background-clip: padding-box;
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background: #9eb5a7;
+  background-clip: padding-box;
+}
+
+@media (max-width: 600px) {
+  .sidebar {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .sidebar::-webkit-scrollbar {
+    display: none;
+  }
+}

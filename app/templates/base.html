@@ -9,7 +9,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v='20261202-digest-schedule') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v='20261203-email-preview') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/email-detail.css', v='20261203-email-preview') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/reminders.css', v='20261203-telegram-reminders') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/sidebar-scroll.css', v='20261203-sidebar-scroll') }}">
 </head>
 <body>
   <div class="app-shell">
@@ -23,6 +26,7 @@
         <a class="nav-item {{ 'active' if active == 'dashboard.important' else '' }}" href="{{ url_for('dashboard.important') }}"><span class="nav-icon">☆</span><span>Important</span></a>
         <a class="nav-item {{ 'active' if active == 'dashboard.follow_ups' else '' }}" href="{{ url_for('dashboard.follow_ups') }}"><span class="nav-icon">↗</span><span>Follow-ups</span></a>
         <a class="nav-item {{ 'active' if active == 'dashboard.deadlines' else '' }}" href="{{ url_for('dashboard.deadlines') }}"><span class="nav-icon">◷</span><span>Deadlines</span></a>
+        <a class="nav-item {{ 'active' if active == 'dashboard.reminders' else '' }}" href="{{ url_for('dashboard.reminders') }}"><span class="nav-icon">♧</span><span>Reminders</span></a>
       </nav>
       <div class="nav-label nav-label-lower">INSIGHTS</div>
       <nav class="side-nav" aria-label="Insights">

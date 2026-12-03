@@ -26,7 +26,11 @@ def _configure_oauthlib_transport(app: Flask) -> None:
 
 
 def create_app(config_class: type | None = None) -> Flask:
-    load_dotenv()
+    # Local commands should use this checkout's .env consistently; deployed
+    # Vercel instances must keep their managed environment variables in charge.
+    is_vercel = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+    env_file = Path(__file__).resolve().parent.parent / ".env"
+    load_dotenv(dotenv_path=env_file, override=not is_vercel)
     if config_class is None:
         from config import Config
 

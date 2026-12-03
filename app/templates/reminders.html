@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block page_heading %}
+<section class="page-heading"><div><div class="eyebrow"><span class="eyebrow-line"></span>NEVER MISS THE MOMENT</div><h1>Event <span>reminders.</span></h1><p class="heading-description">Save an event and joining link. Telegram will remind you five minutes before it starts.</p></div></section>
+{% endblock %}
+{% block content %}
+{% if not telegram_ready %}<div class="notice notice-warning reminder-notice">Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to your server environment to receive reminders.</div>{% endif %}
+<div class="reminders-layout">
+  <section class="inbox-panel reminder-form-panel">
+    <div class="panel-heading"><div><div class="panel-kicker">CREATE REMINDER</div><h2>What should we remind you about?</h2></div><span class="reminder-bell" aria-hidden="true">◷</span></div>
+    <form class="reminder-form" method="post" action="{{ url_for('dashboard.reminders') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="reminder-field">EVENT NAME<input name="title" maxlength="200" placeholder="Induction session" required></label>
+      <div class="reminder-fields-row">
+        <label class="reminder-field">EVENT DATE<input type="date" name="event_date" min="{{ min_event_at[:10] }}" required></label>
+        <label class="reminder-field">START TIME<input type="time" name="event_time" required></label>
+      </div>
+      <label class="reminder-field">TIME ZONE<input type="text" name="timezone" value="{{ timezone_name }}" list="reminder-timezones" required><datalist id="reminder-timezones"><option value="Asia/Kolkata"><option value="America/New_York"><option value="America/Los_Angeles"><option value="Europe/London"><option value="Europe/Paris"><option value="Asia/Singapore"><option value="Australia/Sydney"><option value="UTC"></datalist><small>Use an IANA zone, such as Asia/Kolkata.</small></label>
+      <label class="reminder-field">JOINING LINK<input type="url" name="joining_url" placeholder="https://meet.google.com/..." required></label>
+      <div class="reminder-submit"><span>Telegram sends the event time and link 5 minutes before it starts.</span><button class="button button-primary" type="submit">Save reminder <span>→</span></button></div>
+    </form>
+  </section>
+  <section class="inbox-panel upcoming-reminders">
+    <div class="panel-heading"><div><div class="panel-kicker">UP NEXT</div><h2>Your upcoming reminders <span class="count-badge">{{ upcoming|length }}</span></h2></div></div>
+    {% if upcoming %}<div class="reminder-list">
+      {% for item in upcoming %}<article class="reminder-row"><span class="reminder-date-icon">◷</span><div class="reminder-info"><strong>{{ item.reminder.title }}</strong><time>{{ item.local_event_at.strftime('%A, %B %d · %I:%M %p') }} <span>{{ item.reminder.timezone }}</span></time><a href="{{ item.reminder.joining_url }}" target="_blank" rel="noopener noreferrer">{{ item.reminder.joining_url }}</a></div><form method="post" action="{{ url_for('dashboard.cancel_reminder', reminder_id=item.reminder.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary reminder-cancel" type="submit">Cancel</button></form></article>{% endfor %}
+    </div>{% else %}<div class="reminder-empty"><span>✳</span><strong>No upcoming reminders</strong><p>Create one above; it will arrive in your configured Telegram chat.</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

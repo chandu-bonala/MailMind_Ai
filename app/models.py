@@ -105,7 +105,39 @@ class TelegramDigestDelivery(db.Model):
     status = db.Column(db.String(20), nullable=False, default="sending")
     message_count = db.Column(db.Integer, nullable=False, default=0)
     analyzed_count = db.Column(db.Integer, nullable=False, default=0)
+    total_count = db.Column(db.Integer, nullable=False, default=0)
+    attempt_count = db.Column(db.Integer, nullable=False, default=0)
     attempted_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
     completed_at = db.Column(db.DateTime(timezone=True), nullable=True)
     account = db.relationship("GoogleAccount", back_populates="telegram_deliveries")
+
+
+class TelegramBotState(db.Model):
+    """Polling offset and date context for the configured private Telegram bot."""
+
+    __tablename__ = "telegram_bot_state"
+
+    chat_id = db.Column(db.String(64), primary_key=True)
+    last_update_id = db.Column(db.BigInteger, nullable=True)
+    last_requested_date = db.Column(db.Date, nullable=True)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class TelegramEventReminder(db.Model):
+    """One-time event reminder delivered to the configured private Telegram chat."""
+
+    __tablename__ = "telegram_event_reminder"
+
+    id = db.Column(db.Integer, primary_key=True)
+    google_sub = db.Column(
+        db.String(255), db.ForeignKey("google_account.google_sub", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    title = db.Column(db.String(200), nullable=False)
+    event_at = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
+    timezone = db.Column(db.String(64), nullable=False, default="Asia/Kolkata")
+    joining_url = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(16), nullable=False, default="pending", index=True)
+    sent_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utc_now)
 

@@ -2,13 +2,19 @@ from flask import current_app, flash, jsonify, redirect, render_template, reques
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 import re
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from google.auth.exceptions import GoogleAuthError
-from googleapiclient.errors import Error as GoogleApiError, HttpError
 from requests import RequestException
 
 from ...extensions import db
-from ...models import ProcessedEmail, TelegramDigestDelivery, TelegramDigestSchedule, utc_now
+from ...models import (
+    ProcessedEmail,
+    TelegramDigestDelivery,
+    TelegramDigestSchedule,
+    TelegramEventReminder,
+    utc_now,
+)
 from ...services.ai_service import AIUnavailable, ask_gemini
 from ...services.email_sync import sync_recent_emails
 from ...services.google_oauth import ReauthorizationRequired, load_credentials
@@ -52,7 +58,7 @@ def index():
                 db.session.rollback()
                 sync_error = "Your Google session expired. Reconnect Gmail to continue."
                 messages = _page_messages(account)
-            except (GoogleAuthError, GoogleApiError, HttpError, OSError, RequestException, TypeError, ValueError):
+            except (GoogleAuthError, OSError, RequestException, TypeError, ValueError):
                 db.session.rollback()
                 current_app.logger.exception("Gmail inbox fetch failed")
                 sync_error = "We could not load your inbox. Try syncing again."
@@ -91,7 +97,7 @@ def sync_inbox():
         except ReauthorizationRequired:
             db.session.rollback()
             flash("Your Google session expired. Reconnect Gmail to continue.", "warning")
-        except (GoogleAuthError, GoogleApiError, HttpError, OSError, RequestException, TypeError, ValueError):
+        except (GoogleAuthError, OSError, RequestException, TypeError, ValueError):
             db.session.rollback()
             current_app.logger.exception("Gmail inbox sync failed")
             flash("Inbox sync failed. Check the Gmail connection and try again.", "error")
@@ -125,6 +131,131 @@ def _page_messages(account):
             "gmail_url": f"https://mail.google.com/mail/u/0/#all/{record.gmail_message_id}",
         })
     return result
+
+
+@dashboard_bp.get("/messages/<message_id>")
+def message_detail(message_id):
+    """Return the full text of one message belonging to the connected account."""
+    account = current_account()
+    if not account:
+        return jsonify(error="Connect Gmail to view this message."), 401
+
+    record = db.session.get(ProcessedEmail, (account.google_sub, message_id))
+    if not record:
+        return jsonify(error="This message is not available in the current inbox."), 404
+
+    return jsonify(
+        subject=record.subject or "(No subject)",
+        sender=record.sender or "Unknown sender",
+        date=record.raw_date or "",
+        body=record.plain_text_body or "This email has no text content.",
+        gmail_url=f"https://mail.google.com/mail/u/0/#all/{record.gmail_message_id}",
+    )
+
+
+@dashboard_bp.route("/reminders", methods=["GET", "POST"])
+def reminders():
+    account = current_account()
+    if not account:
+        flash("Connect Gmail before creating Telegram reminders.", "warning")
+        return redirect(url_for("dashboard.index"))
+
+    schedule = db.session.get(TelegramDigestSchedule, account.google_sub)
+    timezone_name = schedule.timezone if schedule else "Asia/Kolkata"
+    if request.method == "POST":
+        title = " ".join(request.form.get("title", "").split())[:200]
+        joining_url = request.form.get("joining_url", "").strip()
+        event_date = request.form.get("event_date", "").strip()
+        event_time = request.form.get("event_time", "").strip()
+        timezone_name = request.form.get("timezone", timezone_name).strip()
+
+        if not (current_app.config.get("TELEGRAM_BOT_TOKEN") and current_app.config.get("TELEGRAM_CHAT_ID")):
+            flash("Configure the Telegram bot token and chat ID before creating reminders.", "error")
+            return redirect(url_for("dashboard.reminders"))
+        try:
+            zone = ZoneInfo(timezone_name)
+            local_date = date.fromisoformat(event_date)
+            local_time = datetime.strptime(event_time, "%H:%M").time()
+            event_local = datetime.combine(local_date, local_time, tzinfo=zone)
+        except (ValueError, ZoneInfoNotFoundError):
+            flash("Enter a valid event date, time, and IANA time zone.", "error")
+            return redirect(url_for("dashboard.reminders"))
+
+        try:
+            parsed_url = urlsplit(joining_url)
+        except ValueError:
+            parsed_url = None
+        if not title:
+            flash("Add a name for the event.", "error")
+            return redirect(url_for("dashboard.reminders"))
+        if not parsed_url or parsed_url.scheme not in {"http", "https"} or not parsed_url.hostname:
+            flash("Enter a valid http or https joining link.", "error")
+            return redirect(url_for("dashboard.reminders"))
+        if event_local <= datetime.now(zone) + timedelta(minutes=5):
+            flash("Choose an event time more than five minutes in the future.", "error")
+            return redirect(url_for("dashboard.reminders"))
+
+        reminder = TelegramEventReminder(
+            google_sub=account.google_sub,
+            title=title,
+            event_at=event_local.astimezone(timezone.utc),
+            timezone=timezone_name,
+            joining_url=joining_url,
+        )
+        db.session.add(reminder)
+        db.session.commit()
+        flash(f"Reminder saved. Telegram will send it five minutes before {title}.", "success")
+        return redirect(url_for("dashboard.reminders"))
+
+    now_utc = utc_now()
+    records = list(db.session.scalars(
+        db.select(TelegramEventReminder)
+        .where(
+            TelegramEventReminder.google_sub == account.google_sub,
+            TelegramEventReminder.status == "pending",
+            TelegramEventReminder.event_at > now_utc,
+        )
+        .order_by(TelegramEventReminder.event_at.asc())
+    ))
+    upcoming = []
+    for reminder in records:
+        event_at = reminder.event_at
+        if event_at.tzinfo is None:
+            event_at = event_at.replace(tzinfo=timezone.utc)
+        event_zone = ZoneInfo(reminder.timezone)
+        upcoming.append({"reminder": reminder, "local_event_at": event_at.astimezone(event_zone)})
+    try:
+        default_zone = ZoneInfo(timezone_name)
+        min_event_at = (datetime.now(default_zone) + timedelta(minutes=6)).strftime("%Y-%m-%dT%H:%M")
+    except ZoneInfoNotFoundError:
+        timezone_name = "Asia/Kolkata"
+        min_event_at = (datetime.now(ZoneInfo(timezone_name)) + timedelta(minutes=6)).strftime("%Y-%m-%dT%H:%M")
+    return render_template(
+        "reminders.html",
+        page_title="Reminders",
+        account=account,
+        upcoming=upcoming,
+        timezone_name=timezone_name,
+        min_event_at=min_event_at,
+        telegram_ready=bool(current_app.config.get("TELEGRAM_BOT_TOKEN") and current_app.config.get("TELEGRAM_CHAT_ID")),
+        sync_error=None,
+    )
+
+
+@dashboard_bp.post("/reminders/<int:reminder_id>/cancel")
+def cancel_reminder(reminder_id):
+    account = current_account()
+    if not account:
+        flash("Connect Gmail to manage your reminders.", "warning")
+        return redirect(url_for("dashboard.index"))
+    reminder = db.session.get(TelegramEventReminder, reminder_id)
+    if not reminder or reminder.google_sub != account.google_sub or reminder.status != "pending":
+        flash("That reminder is no longer available to cancel.", "warning")
+    else:
+        db.session.delete(reminder)
+        db.session.commit()
+        flash("Reminder cancelled.", "success")
+    return redirect(url_for("dashboard.reminders"))
 
 
 def _message_page(title, eyebrow, description, messages, account):
@@ -320,20 +451,20 @@ def send_digest_now_route():
         flash("Connect Gmail before sending a digest.", "warning")
         return redirect(url_for("dashboard.digest_schedule"))
     try:
-        _, selected_count, analyzed_count = send_digest_now(account)
+        _, selected_count, analyzed_count, total_count = send_digest_now(account)
         schedule = db.session.get(TelegramDigestSchedule, account.google_sub)
         timezone_name = schedule.timezone if schedule else "Asia/Kolkata"
         local_day = datetime.now(ZoneInfo(timezone_name)).date()
-        record_manual_digest_delivery(account, local_day, selected_count, analyzed_count)
+        record_manual_digest_delivery(account, local_day, selected_count, analyzed_count, total_count)
         flash(
-            f"Today's digest was sent now. Gemini reviewed {analyzed_count} messages and selected {selected_count}.",
+            f"Today's digest was sent now. Gemini reviewed {analyzed_count} of {total_count} messages and selected {selected_count}.",
             "success",
         )
     except (TelegramConfigurationError, TelegramDeliveryError, AIUnavailable) as exc:
         db.session.rollback()
         flash(str(exc), "error")
-    except (ReauthorizationRequired, GoogleAuthError, GoogleApiError, HttpError,
-            RequestException, OSError, ValueError, ZoneInfoNotFoundError):
+    except (ReauthorizationRequired, GoogleAuthError, RequestException,
+            OSError, ValueError, ZoneInfoNotFoundError):
         db.session.rollback()
         current_app.logger.exception("Immediate Telegram digest failed")
         flash("The digest could not be sent. Check Gmail, Gemini, and Telegram settings, then try again.", "error")

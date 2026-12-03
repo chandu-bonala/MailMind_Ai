@@ -11,7 +11,8 @@ import time
 from pathlib import Path
 
 from . import create_app
-from .services.telegram_digest import process_due_schedules
+from .services.telegram_bot import process_telegram_updates
+from .services.telegram_digest import process_due_reminders, process_due_schedules
 
 
 def _acquire_scheduler_lock(instance_path: str):
@@ -44,13 +45,22 @@ def run_scheduler_loop(app) -> None:
         app.logger.error("A MailMind Telegram scheduler worker is already running; exiting.")
         return
     app.logger.info("MailMind Telegram digest scheduler started.")
+    next_schedule_check = 0.0
     while True:
         try:
             with app.app_context():
-                process_due_schedules()
+                # Long polling keeps the private chat bot responsive while the
+                # same worker continues to run scheduled digests.
+                process_telegram_updates(long_poll_timeout=5)
+                now = time.monotonic()
+                if now >= next_schedule_check:
+                    if app.config.get("TELEGRAM_BOT_TOKEN") and app.config.get("TELEGRAM_CHAT_ID"):
+                        process_due_schedules()
+                        process_due_reminders()
+                    next_schedule_check = now + 30
         except Exception as exc:
             app.logger.error("Telegram scheduler iteration failed: error_type=%s", type(exc).__name__)
-        time.sleep(30)
+        time.sleep(1)
 
 
 def start_background_scheduler(app) -> threading.Thread:

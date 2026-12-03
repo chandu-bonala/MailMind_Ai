@@ -17,6 +17,10 @@ from ...services.token_store import TokenEncryptionError, decrypt_value, encrypt
 from . import auth_bp
 
 
+class GmailScopeNotGranted(RuntimeError):
+    """Google completed sign-in without granting MailMind its Gmail scope."""
+
+
 def current_account() -> GoogleAccount | None:
     account_sub = session.get("account_sub")
     if not account_sub:
@@ -70,7 +74,15 @@ def google_callback():
             code_verifier=code_verifier,
         )
         stage = "exchange authorization code"
-        flow.fetch_token(authorization_response=request.url)
+        try:
+            flow.fetch_token(authorization_response=request.url)
+        except Warning as exc:
+            # oauthlib raises Warning when the token response contains fewer
+            # scopes than the authorization request. Google supports granular
+            # consent, so identity can be granted while Gmail is declined.
+            if "scope has changed" in str(exc).casefold():
+                raise GmailScopeNotGranted from exc
+            raise
         credentials = flow.credentials
         stage = "verify Google identity"
         identity = id_token.verify_oauth2_token(
@@ -105,6 +117,17 @@ def google_callback():
         )
         flash(
             "Google OAuth requires HTTPS except for the local debug callback. Restart MailMind and try again.",
+            "error",
+        )
+    except GmailScopeNotGranted:
+        db.session.rollback()
+        current_app.logger.warning(
+            "Google OAuth completed without granting the Gmail read-only scope."
+        )
+        flash(
+            "MailMind needs Gmail read-only permission. Try again and approve Gmail access on Google's consent screen. "
+            "If Gmail access is not offered, enable the Gmail API and add the gmail.readonly scope under "
+            "Google Auth Platform > Data Access.",
             "error",
         )
     except Exception as exc:

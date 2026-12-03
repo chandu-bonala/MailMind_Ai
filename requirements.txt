@@ -3,7 +3,6 @@ Flask-SQLAlchemy>=3.1,<4.0
 Flask-Migrate>=4.0,<5.0
 Flask-WTF>=1.2,<2.0
 beautifulsoup4>=4.12,<5.0
-google-api-python-client>=2.140,<3.0
 google-auth>=2.34,<3.0
 google-auth-oauthlib>=1.2,<2.0
 cryptography>=43.0,<46.0

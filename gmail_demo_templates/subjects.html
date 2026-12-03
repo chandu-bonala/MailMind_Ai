@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gmail Subject Demo</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #18352b; background: #f3f8f5; }
+    body { max-width: 760px; margin: 8vh auto; padding: 0 20px; }
+    main { background: white; border: 1px solid #dce9e1; border-radius: 20px; padding: 32px; box-shadow: 0 18px 48px #18352b12; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 5vw, 2.6rem); }
+    p { line-height: 1.6; color: #567064; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0; }
+    a.button { display: inline-block; padding: 12px 18px; border-radius: 10px; text-decoration: none; font-weight: 700; background: #15865e; color: white; }
+    a.secondary { background: #e8f2ec; color: #176346; }
+    .error { background: #fff0ed; color: #a42b19; border: 1px solid #ffd4ca; border-radius: 10px; padding: 14px 16px; }
+    ol { padding-left: 24px; }
+    li { padding: 10px 4px; border-bottom: 1px solid #edf2ef; overflow-wrap: anywhere; }
+    .empty { color: #708278; }
+    small { color: #71857b; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Gmail subject demo</h1>
+    <p>This standalone demo requests read-only Gmail access and displays up to five recent Inbox subjects.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}<p class="error">{{ message }}</p>{% endfor %}
+    {% endwith %}
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    <div class="actions">
+      {% if connected %}
+        <a class="button secondary" href="{{ url_for('index') }}">Refresh subjects</a>
+        <a class="button secondary" href="{{ url_for('logout') }}">Disconnect demo</a>
+      {% else %}
+        <a class="button" href="{{ url_for('login') }}">Sign in with Google</a>
+      {% endif %}
+    </div>
+
+    {% if connected %}
+      <h2>Latest Inbox subjects</h2>
+      {% if subjects %}
+        <ol>{% for subject in subjects %}<li>{{ subject }}</li>{% endfor %}</ol>
+      {% else %}
+        <p class="empty">No Inbox messages were found.</p>
+      {% endif %}
+    {% endif %}
+    <small>Credentials stay in this local process memory and are cleared when it stops.</small>
+  </main>
+</body>
+</html>
