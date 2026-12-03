@@ -29,7 +29,8 @@ def create_app(config_class: type | None = None) -> Flask:
     # Local commands should use this checkout's .env consistently; deployed
     # Vercel instances must keep their managed environment variables in charge.
     is_vercel = bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
-    env_file = Path(__file__).resolve().parent.parent / ".env"
+    project_root = Path(__file__).resolve().parent.parent
+    env_file = project_root / ".env"
     load_dotenv(dotenv_path=env_file, override=not is_vercel)
     if config_class is None:
         from config import Config
@@ -37,9 +38,9 @@ def create_app(config_class: type | None = None) -> Flask:
         config_class = Config
     app_options = {
         "instance_relative_config": True,
-        # Vercel serves files in public/ from its CDN. Using the same folder
-        # for Flask's local static route keeps local and deployed URLs equal.
-        "static_folder": "../public/static",
+        # Service rewrites can route /static requests through Flask, so resolve
+        # the public assets from the repository root explicitly.
+        "static_folder": str(project_root / "public" / "static"),
     }
     configured_instance_path = os.getenv("FLASK_INSTANCE_PATH")
     if configured_instance_path:

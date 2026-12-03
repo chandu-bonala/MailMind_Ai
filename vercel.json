@@ -8,6 +8,7 @@
       "functions": {
         "wsgi.py": {
           "maxDuration": 60,
+          "includeFiles": "public/static/**",
           "excludeFiles": "{tests/**,migrations/**,instance/**,.venv/**,*.log}"
         }
       }
